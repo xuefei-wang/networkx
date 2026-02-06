@@ -1,8 +1,9 @@
 """Function for computing walks in a graph."""
 
 import networkx as nx
+from networkx.utils import py_random_state
 
-__all__ = ["number_of_walks"]
+__all__ = ["number_of_walks", "unweighted_random_walk", "weighted_random_walk"]
 
 
 @nx._dispatchable
@@ -75,3 +76,129 @@ def number_of_walks(G, walk_length):
         for u_idx, u in enumerate(G)
     }
     return result
+
+
+@py_random_state("seed")
+@nx._dispatchable
+def unweighted_random_walk(G, source, steps, seed=None):
+    """Returns a generator of nodes visited by a random walk on `G`.
+
+    A *random walk* starts at `source` and, at each step, moves uniformly
+    at random to one of the current node's neighbors.  The walk terminates
+    after `steps` steps or when it reaches a node with no neighbors
+    (a dead end), whichever comes first.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+
+    source : node
+        Starting node for the walk.
+
+    steps : int
+        Number of steps to take.  The generator yields at most
+        ``steps + 1`` nodes (including the starting node).
+
+    seed : integer, random_state, or None (default)
+        Indicator of random number generation state.
+        See :ref:`Randomness<randomness>`.
+
+    Returns
+    -------
+    generator of nodes
+        A generator yielding the nodes visited by the walk, starting
+        with `source`.
+
+    Raises
+    ------
+    NodeNotFound
+        If `source` is not in `G`.
+    ValueError
+        If `steps` is negative.
+
+    Examples
+    --------
+    >>> G = nx.star_graph(4)
+    >>> list(nx.unweighted_random_walk(G, 0, 3, seed=42))
+    [0, ...]
+
+    """
+    if source not in G:
+        raise nx.NodeNotFound(f"Node {source} is not in G")
+    if steps < 0:
+        raise ValueError(f"`steps` cannot be negative: {steps}")
+
+    current = source
+    yield current
+    for _ in range(steps):
+        neighbors = list(G.neighbors(current))
+        if not neighbors:
+            return
+        current = seed.choice(neighbors)
+        yield current
+
+
+@py_random_state("seed")
+@nx._dispatchable(edge_attrs="weight")
+def weighted_random_walk(G, source, steps, weight="weight", seed=None):
+    """Returns a generator of nodes visited by a weighted random walk on `G`.
+
+    A *weighted random walk* starts at `source` and, at each step, moves
+    to a neighbor chosen with probability proportional to the edge weight.
+    Edges missing the `weight` attribute are assumed to have weight 1.
+    The walk terminates after `steps` steps or when it reaches a node
+    with no neighbors (a dead end), whichever comes first.
+
+    Parameters
+    ----------
+    G : NetworkX graph
+
+    source : node
+        Starting node for the walk.
+
+    steps : int
+        Number of steps to take.  The generator yields at most
+        ``steps + 1`` nodes (including the starting node).
+
+    weight : string, optional (default="weight")
+        The edge attribute key to use as weight.  Edges without this
+        attribute are assigned a weight of 1.
+
+    seed : integer, random_state, or None (default)
+        Indicator of random number generation state.
+        See :ref:`Randomness<randomness>`.
+
+    Returns
+    -------
+    generator of nodes
+        A generator yielding the nodes visited by the walk, starting
+        with `source`.
+
+    Raises
+    ------
+    NodeNotFound
+        If `source` is not in `G`.
+    ValueError
+        If `steps` is negative.
+
+    Examples
+    --------
+    >>> G = nx.star_graph(4)
+    >>> list(nx.weighted_random_walk(G, 0, 3, seed=42))
+    [0, ...]
+
+    """
+    if source not in G:
+        raise nx.NodeNotFound(f"Node {source} is not in G")
+    if steps < 0:
+        raise ValueError(f"`steps` cannot be negative: {steps}")
+
+    current = source
+    yield current
+    for _ in range(steps):
+        neighbors = list(G.neighbors(current))
+        if not neighbors:
+            return
+        weights = [G.edges[current, nbr].get(weight, 1) for nbr in neighbors]
+        current = seed.choices(neighbors, weights=weights)[0]
+        yield current
